@@ -50,5 +50,32 @@ class HashesParsingTests(unittest.TestCase):
                 self.assertNotIn('Traceback', out)
 
 
+class DnsFailureTests(unittest.TestCase):
+    """Unresponsive DNS must produce warnings, not tracebacks.
+
+    Verified pre-fix: pointing -ns at a black-hole server dumped a raw
+    dns.resolver.LifetimeTimeout traceback from the KDC query, and the
+    user-domain KDC query had no exception handling at all. All four
+    SRV queries now warn and continue, ending in the intended
+    'Could not find a domain controller' error.
+    """
+
+    def test_dns_timeout_no_traceback(self):
+        rc, out = run('bloodhound.py', NTHASH)
+        self.assertNotIn('Traceback', out)
+        self.assertIn('DNS query for', out)
+        self.assertIn('Could not find a domain controller', out)
+
+    def test_userdomain_kdc_no_traceback(self):
+        proc = subprocess.run(
+            [sys.executable, os.path.join(ROOT, 'bloodhound.py'),
+             '-u', 'alice@other.local', '-d', 'corp.local', '-p', 'x',
+             '-ns', '127.0.0.1', '--dns-timeout', '1'],
+            capture_output=True, text=True, cwd=ROOT, timeout=60)
+        out = proc.stderr + proc.stdout
+        self.assertNotIn('Traceback', out)
+        self.assertIn('Could not find a domain controller', out)
+
+
 if __name__ == '__main__':
     unittest.main()
