@@ -445,8 +445,11 @@ class ADUtils(object):
         if not linkstr:
             return
         for links in linkstr.split('LDAP://')[1:]:
-            dn, options = links.rstrip('][ ').split(';')
-            yield dn, int(options)
+            try:
+                dn, options = links.rstrip('][ ').split(';')
+                yield dn, int(options)
+            except ValueError:
+                logging.warning('Ignoring malformed gPLink entry: %s', links)
 
 class AceResolver(object):
     """

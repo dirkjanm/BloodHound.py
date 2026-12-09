@@ -765,6 +765,8 @@ class AD(object):
 
         except resolver.NXDOMAIN:
             pass
+        except (resolver.NoAnswer, resolver.NoNameservers, resolver.LifetimeTimeout) as e:
+            logging.warning('DNS query for domain controllers failed: %s', e)
 
         try:
             q = self.dnsresolver.query(query.replace('pdc','gc'), 'SRV', tcp=self.dns_tcp)
@@ -774,6 +776,8 @@ class AD(object):
                 if gc not in self._gcs:
                     self._gcs.append(gc)
 
+        except (resolver.NoAnswer, resolver.NoNameservers, resolver.LifetimeTimeout) as e:
+            logging.warning('DNS query for global catalog servers failed: %s', e)
         except resolver.NXDOMAIN:
             # Only show warning if we don't already have a GC specified manually
             if options and not options.global_catalog:
@@ -796,6 +800,8 @@ class AD(object):
                     self.auth.kdc = self._kdcs[0]
         except resolver.NXDOMAIN:
             pass
+        except (resolver.NoAnswer, resolver.NoNameservers, resolver.LifetimeTimeout) as e:
+            logging.warning('DNS query for KDCs failed: %s', e)
 
         # Fix for below in case domain was not found via DNS
         if not ad_domain:
@@ -807,11 +813,14 @@ class AD(object):
         if self.auth.userdomain.lower() != ad_domain.lower():
             # Resolve KDC for user auth domain
             kquery = '_kerberos._tcp.dc._msdcs.%s.' % self.auth.userdomain
-            q = self.dnsresolver.query(kquery, 'SRV', tcp=self.dns_tcp)
-            for r in q:
-                kdc = str(r.target).rstrip('.')
-                logging.debug('Found KDC for user: %s' % str(r.target).rstrip('.'))
-                self.auth.userdomain_kdc = kdc
+            try:
+                q = self.dnsresolver.query(kquery, 'SRV', tcp=self.dns_tcp)
+                for r in q:
+                    kdc = str(r.target).rstrip('.')
+                    logging.debug('Found KDC for user: %s' % str(r.target).rstrip('.'))
+                    self.auth.userdomain_kdc = kdc
+            except (resolver.NXDOMAIN, resolver.NoAnswer, resolver.NoNameservers, resolver.LifetimeTimeout) as e:
+                logging.warning('DNS query for the user domain KDC failed: %s', e)
         else:
             self.auth.userdomain_kdc = self.auth.kdc
 
