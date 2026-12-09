@@ -151,7 +151,14 @@ def main():
         sys.exit(1)
     elif args.hashes is not None and args.username is not None:
         logging.debug('Authentication: NTLM hashes')
-        lm, nt = args.hashes.split(":")
+        if ':' in args.hashes:
+            if args.hashes.count(':') > 1:
+                logging.error('Authentication: invalid hashes format "%s", expected LMHASH:NTHASH', args.hashes)
+                sys.exit(1)
+            lm, nt = args.hashes.split(':')
+        else:
+            # A bare NT hash, pad with an empty LM hash
+            lm, nt = '', args.hashes
         auth = ADAuthentication(lm_hash=lm, nt_hash=nt, username=args.username, domain=args.domain)
     else:
         parser.print_help()

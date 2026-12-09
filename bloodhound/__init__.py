@@ -286,7 +286,14 @@ def main():
         sys.exit(1)
     elif args.hashes is not None and args.username is not None:
         logging.debug('Authentication: NT hash')
-        lm, nt = args.hashes.split(":")
+        if ':' in args.hashes:
+            if args.hashes.count(':') > 1:
+                logging.error('Authentication: invalid hashes format "%s", expected LMHASH:NTHASH', args.hashes)
+                sys.exit(1)
+            lm, nt = args.hashes.split(':')
+        else:
+            # A bare NT hash, pad with an empty LM hash
+            lm, nt = '', args.hashes
         auth = ADAuthentication(lm_hash=lm, nt_hash=nt, username=args.username, domain=args.domain, auth_method=args.auth_method, ldap_channel_binding=args.ldap_channel_binding)
     elif args.aesKey is not None and args.username is not None:
         logging.debug('Authentication: Kerberos AES')
