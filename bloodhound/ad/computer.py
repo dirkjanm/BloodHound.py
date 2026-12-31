@@ -262,16 +262,28 @@ class ADComputer(object):
                 # Skip groups we didn't collect
                 continue
             if self.primarygroup.endswith('-516'):
-                # We ignore this on domain controllers for now
-                continue
-            obj = {
-                "ObjectIdentifier": "{0}-{1}".format(self.objectsid, rid),
-                "Name": "{0}@{1}".format(self.groupmapping.get(rid, 'UNKNOWN'), self.hostname.upper()),
-                'Results': results,
-                "LocalNames": [], # not sure what this does
-                "Collected": True,
-                "FailureReason": None # not in use at the moment in bhpy
-            }
+                # On domain controllers the builtin local groups are the
+                # domain well-known groups. Newer BloodHound CE versions only
+                # derive ExecuteDCOM / AdminTo / CanRDP / CanPSRemote for
+                # domain controllers from these entries, so emit them using
+                # the domain prefixed well-known SID (same as SharpHound).
+                obj = {
+                    "ObjectIdentifier": "{0}-S-1-5-32-{1}".format(self.ad.domain.upper(), rid),
+                    "Name": "IGNOREME",
+                    'Results': results,
+                    "LocalNames": [],
+                    "Collected": True,
+                    "FailureReason": None # not in use at the moment in bhpy
+                }
+            else:
+                obj = {
+                    "ObjectIdentifier": "{0}-{1}".format(self.objectsid, rid),
+                    "Name": "{0}@{1}".format(self.groupmapping.get(rid, 'UNKNOWN'), self.hostname.upper()),
+                    'Results': results,
+                    "LocalNames": [], # not sure what this does
+                    "Collected": True,
+                    "FailureReason": None # not in use at the moment in bhpy
+                }
             data['LocalGroups'].append(obj)
 
         # Run ACL collection if this was not already done centrally
